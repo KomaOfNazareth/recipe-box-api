@@ -5,21 +5,13 @@ and it trusts everyone. There is no authentication and no authorization yet.
 That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 """
 
-# Imports make code from Python's standard library and installed packages
-# available by name in this file.
+# Imports make code from Python's standard library and installed packages available by name in this file.
 import sqlite3  # Python's built-in interface for SQLite databases.
-import os  # Lets this program read environment variables and secure random bytes.
-import jwt  # The PyJWT package creates and checks JSON Web Tokens.
-import hashlib  # Provides secure hashing functions, including PBKDF2.
-import hmac  # Provides a timing-safe comparison for password hashes.
-import base64  # Converts bytes to text so they can be stored in the database.
 
 # Flask names used to build the app, access request-scoped data, and send JSON.
-from flask import Flask, g, jsonify, request, current_app
-# datetime/timezone build expiration timestamps; timedelta represents a duration.
-from datetime import datetime, timedelta, timezone
-# wraps preserves the original function's metadata when a decorator wraps it.
-from functools import wraps
+from flask import Flask, request, g, jsonify, got_request_exception
+from .helpers import get_db, recipe_to_dict  # Import helper functions from the helpers module.
+from .auth_routes import auth_bp, require_auth  # Import the auth blueprint and authentication decorator.
 from app.config import (
     DevelopmentConfig,
     TestingConfig,
@@ -36,112 +28,13 @@ def create_app(config_name="development"):
     app = Flask(__name__)
     selected_config = CONFIGS[config_name]
     app.config.from_object(selected_config)
-
-    # Password hashing and verification functions
-    def hash_password(password: str) -> str:  # Type hints document that this takes and returns text.
-        # random 16-byte salt
-        salt = os.urandom(16)  # A fresh random salt prevents identical passwords having identical hashes.
-
-        # derive a key with pbkdf2_hmac
-        dk = hashlib.pbkdf2_hmac(
-            "sha256",  # Use SHA-256 as the underlying digest algorithm.
-            password.encode("utf-8"),  # Hashing APIs take bytes, so encode the password from text.
-            salt,  # Mix the random salt into the derived key.
-            current_app.config["PBKDF2_ITERATIONS"],  # Repeat the work this many times to make guessing slower.
-        )
-
-        # store as: iterations$salt$hash (base64-encoded)
-        return "$".join([
-            str(current_app.config["PBKDF2_ITERATIONS"]),  # Convert the integer to text for storage.
-            base64.b64encode(salt).decode("ascii"),  # Encode bytes as ASCII-safe text.
-            base64.b64encode(dk).decode("ascii"),  # Store the derived key beside its salt/settings.
-        ])
-
-
-    def verify_password(stored_hash: str, password: str) -> bool:  # -> bool documents a True/False result.
-        try:
-            # Unpack the three pieces produced by hash_password; split returns a list.
-            iterations_str, salt_b64, hash_b64 = stored_hash.split("$")
-            iterations = int(iterations_str)  # Convert saved text back into an integer.
-            salt = base64.b64decode(salt_b64)  # Decode stored text back into bytes.
-            expected_hash = base64.b64decode(hash_b64)
-        except Exception:  # Malformed stored data can fail during splitting/conversion/decoding.
-            return False  # Invalid saved data must not count as a matching password.
-
-        dk = hashlib.pbkdf2_hmac(
-            "sha256",
-            password.encode("utf-8"),
-            salt,
-            iterations,
-        )
-        return hmac.compare_digest(dk, expected_hash)  # Compare bytes without leaking timing differences.
-
-
-    # Authentication and authorization decorators
-    def require_auth(func):  # A decorator receives a route function and returns a replacement function.
-        @wraps(func)  # Keep the route's name/docstring so Flask and debugging tools see the original.
-        def wrapper(*args, **kwargs):  # *args/**kwargs forward any positional and named route arguments.
-            # Authentication Check
-            auth_header = request.headers.get("Authorization")  # .get returns None when the header is absent.
-            if not auth_header:
-                return jsonify({"error": "Authorization token required"}), 401
-
-            parts = auth_header.split()  # Split "Bearer <token>" on whitespace into two pieces.
-            if len(parts) != 2 or parts[0].lower() != "bearer":
-                return jsonify({"error": "Invalid authorization header format"}), 401
-
-            token = parts[1]
-
-            JWT_SECRET = current_app.config["JWT_SECRET"]  # Use the app's config for the JWT secret.
-            try:
-                payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])  # Verify signature and expiry.
-            except jwt.InvalidTokenError:  # PyJWT raises this for invalid, expired, or unverifiable tokens.
-                return jsonify({"error": "Invalid or expired token"}), 401
-
-            user_id = payload.get("sub")  # Dictionary .get avoids a KeyError for a missing claim.
-            if user_id is None:
-                return jsonify({"error": "Invalid token payload"}), 401
-
-            role = payload.get("role")
-            if role is None:
-                return jsonify({"error": "Invalid token payload"}), 401
-
-            # Attach identity for later authorization
-            g.user_id = user_id  # Flask's g is request-scoped storage shared with this request's route.
-            g.role = role
-
-            # Hand off to the original route
-            return func(*args, **kwargs)  # Call the wrapped route with its original arguments.
-
-        return wrapper  # The decorator replaces the route function with this checked wrapper.
-
-
-    # Database connection and teardown
-    def get_db():
-        if "db" not in g:
-            db_path = current_app.config["DATABASE"]  # Use the config's database path for this app.
-            print("CONNECTING TO DB AT:", db_path)  # Log the database path for debugging.
-            g.db = sqlite3.connect(db_path)
-            g.db.row_factory = sqlite3.Row  # Return rows as dictionary-like objects for easier access.
-        return g.db  # Return the request's SQLite connection.
-
+    app.register_blueprint(auth_bp)  # Register the auth blueprint to include its routes in the app.
 
     @app.teardown_appcontext  # Flask calls this after an app/request context is finished.
     def close_db(exception):
         db = g.pop("db", None)  # Remove and return the connection; use None if it was never created.
         if db is not None:
             db.close()  # Release the SQLite connection when the request is done.
-
-
-    # Helper function to convert a recipe row to a dictionary
-    def recipe_to_dict(row):
-        return {  # Build a plain Python dictionary that jsonify can turn into JSON.
-            "id": row["id"],
-            "title": row["title"],
-            "ingredients": row["ingredients"],
-            "instructions": row["instructions"],
-            "is_public": bool(row["is_public"]),  # Convert SQLite's 0/1 value into a Python boolean.
-        }
 
     ################
     # API endpoints
@@ -170,101 +63,6 @@ def create_app(config_name="development"):
         if row is None:
             return jsonify({"error": "recipe not found"}), 404
         return jsonify(recipe_to_dict(row))
-
-
-    # POST endpoints
-
-    # User registration endpoint
-    @app.post("/register")  # Register this function as the handler for POST /register.
-    def register_user():
-        data = request.get_json()  # Parse the incoming JSON request body into Python data.
-
-        if not data:
-            return jsonify({"error": "Invalid input"}), 400
-
-        username = data.get("username")  # Read each submitted field; .get gives None if it is absent.
-        email = data.get("email")
-        password = data.get("password")
-
-        if (  # Parentheses allow this multi-line condition to be formatted clearly.
-            not isinstance (username, str) or not username.strip()
-            or not isinstance(email, str) or not email.strip()
-            or not isinstance(password, str) or not password.strip()
-        ):
-            return jsonify({"error": "Invalid input"}), 400
-
-        # Hash the password
-        password_hash = hash_password(password)  # Store a derived hash, not the submitted password.
-
-        # Insert it into the database using parameters
-        db = get_db()  # Get this request's SQLite connection.
-        cursor = db.cursor()  # A cursor executes SQL and exposes metadata such as lastrowid.
-
-        try:
-            cursor.execute(  # Execute SQL with values supplied separately from the SQL text.
-                """
-            INSERT INTO users (username, email, password_hash)
-                VALUES (?, ?, ?)
-                """,
-                (username, email, password_hash)  # Tuple values fill the three ? placeholders in order.
-            )
-            db.commit()  # Persist the successful insert transaction to the database file.
-
-        except sqlite3.IntegrityError as e:  # Catch database constraint violations; "as e" keeps the error object.
-            if "UNIQUE constraint failed: users.username" in str(e):
-                return jsonify({"error": "username already exists"}), 409
-            elif "UNIQUE constraint failed: users.email" in str(e):
-                return jsonify({"error": "email already exists"}), 409
-            else:
-                return jsonify({"error": "database error"}), 500
-
-        # Respond with 201 and safe fields only
-        return jsonify({  # Return selected safe fields; the password hash is deliberately omitted.
-            "id": cursor.lastrowid,
-            "username": username,
-            "email": email
-        }), 201  # Flask accepts (response, status_code) as a route result.
-
-    # Login endpoint
-    @app.post("/login")  # Register the login handler for HTTP POST requests.
-    def user_login():
-        data = request.get_json(silent=True)  # silent=True returns None for malformed JSON instead of raising.
-
-        if data is None:
-            return jsonify({"error": "Invalid JSON"}), 400
-
-        if not data.get("username") or not data.get("password"):
-            return jsonify({"error": "Missing username or password"}), 400
-
-        username = data.get("username")
-        password = data.get("password")
-
-        db = get_db()
-        cursor = db.cursor()  # Create an object for executing and reading SQL query results.
-
-        try:
-            cursor.execute(  # Bind username into the query; the comma makes this a one-item tuple.
-                "SELECT id, username, email, password_hash, role FROM users WHERE username = ?", (username,)
-            )
-            user = cursor.fetchone()
-            if user is None:  # No matching account; use the same message as a bad password below.
-                return jsonify({"error": "Invalid username or password"}), 401
-
-            if not verify_password(user["password_hash"], password):
-                return jsonify({"error": "Invalid username or password"}), 401
-
-            # Successful login - issue JWT
-            payload = {  # JWT claims are ordinary dictionary entries encoded into the token.
-                "sub": str(user["id"]),
-                "role": user["role"],
-                "exp": datetime.now(timezone.utc) + timedelta(hours=1)  # UTC now plus one hour is the expiry time.
-            }
-            token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")  # Sign claims with the shared secret.
-
-            return jsonify({"token": token}), 200
-
-        except sqlite3.Error as e:  # Catch SQLite failures from this database operation.
-            return jsonify({"error": "database error"}), 500
 
     # Create recipe
     @app.post("/recipes")  # Attach the handler to POST /recipes.
