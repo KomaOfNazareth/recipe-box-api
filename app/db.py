@@ -47,3 +47,21 @@ def insert_recipe(title, ingredients, instructions, is_public, owner_id):
     ).fetchone()
 
     return row
+
+def find_user_by_username(username):
+    return get_db().execute(
+        "SELECT * FROM users WHERE username = ?",
+        (username,),
+    ).fetchone()
+
+def insert_user(username, email, password_hash):
+    db = get_db()
+    cursor = db.execute(
+        """
+        INSERT INTO users (username, email, password_hash)
+        VALUES (?, ?, ?)
+        """,
+        (username, email, password_hash),
+    )
+    db.commit()
+    return cursor.lastrowid
