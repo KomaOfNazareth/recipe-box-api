@@ -13,6 +13,7 @@ class DevelopmentConfig(Config):
 
 class TestingConfig(Config):
     DEBUG = False
+    DATABASE = os.getenv("TEST_DATABASE")
 
 class ProductionConfig(Config):
     DEBUG = False
