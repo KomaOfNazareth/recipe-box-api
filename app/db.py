@@ -65,3 +65,9 @@ def insert_user(username, email, password_hash):
     )
     db.commit()
     return cursor.lastrowid
+
+def find_recipe(recipe_id):
+    return get_db().execute(
+        "SELECT * FROM recipes WHERE id = ?",
+        (recipe_id,)
+    ).fetchone()

@@ -1,12 +1,12 @@
 """
-Handles request parsing, HTTP responses and status codes
+Handles request parsing, jsonify HTTP responses and status codes
 """
 import sqlite3
 from flask import Blueprint, jsonify, request, g
 from .helpers import recipe_to_dict
 from .auth_routes import require_auth
 from .db import get_db, get_public_recipes
-from .services.recipe_service import create_recipe_service
+from .services.recipe_service import create_recipe_service, get_recipe_service
 
 recipes_bp = Blueprint('recipes', __name__)
 
@@ -24,9 +24,7 @@ def list_recipes():
 @recipes_bp.get("/recipes/<int:recipe_id>")  # <int:...> captures part of the URL and converts it to an integer.
 @require_auth  # Check the token first; the wrapper then passes the URL's recipe_id to this function.
 def get_recipe(recipe_id):
-    row = get_db().execute(
-        "SELECT * FROM recipes WHERE id = ?", (recipe_id,)  # ? is a placeholder; tuple binds its value safely.
-    ).fetchone()  # fetchone returns the first matching row, or None if there is no match.
+    row = get_recipe_service(recipe_id)
     if row is None:
         return jsonify({"error": "recipe not found"}), 404
     return jsonify(recipe_to_dict(row))

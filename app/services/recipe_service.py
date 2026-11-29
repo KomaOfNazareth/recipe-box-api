@@ -1,7 +1,7 @@
 """
 Handles recipe validation and coordination
 """
-from ..db import insert_recipe
+from ..db import insert_recipe, find_recipe
 
 import sqlite3
 
@@ -25,3 +25,6 @@ def create_recipe_service(data, user_id):
         return None, "A recipe with that title already exists", 409
     
     return row, None, 201
+
+def get_recipe_service(recipe_id):
+    return find_recipe(recipe_id)
