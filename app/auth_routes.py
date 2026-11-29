@@ -2,9 +2,10 @@ import sqlite3
 import jwt
 
 from flask import Blueprint, request, jsonify, current_app, g
-from .helpers import get_db, hash_password, verify_password
+from .helpers import hash_password, verify_password
 from functools import wraps
 from datetime import datetime, timedelta, timezone
+from .db import get_db
 
 auth_bp = Blueprint('auth', __name__)
 

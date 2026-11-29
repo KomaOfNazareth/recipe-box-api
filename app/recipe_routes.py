@@ -1,7 +1,12 @@
+"""
+Handles request parsing, HTTP responses and status codes
+"""
 import sqlite3
-from flask import Blueprint, app, jsonify, request, g
-from .helpers import get_db, recipe_to_dict
+from flask import Blueprint, jsonify, request, g
+from .helpers import recipe_to_dict
 from .auth_routes import require_auth
+from .db import get_db, get_public_recipes
+from .services.recipe_service import create_recipe_service
 
 recipes_bp = Blueprint('recipes', __name__)
 
@@ -12,9 +17,8 @@ def hello():
     return jsonify({"message": "Recipe Box API", "recipes": "/recipes"})
 
 @recipes_bp.get("/recipes")  # Route decorator connects this URL and method to the function below.
-@require_auth  # This decorator wraps the route function to check for a valid JWT first.
 def list_recipes():
-    rows = get_db().execute("SELECT * FROM recipes WHERE is_public = 1 ORDER BY id").fetchall()  # Run SQL and collect all rows.
+    rows = get_public_recipes()
     return jsonify([recipe_to_dict(r) for r in rows])  # List comprehension converts each row, then JSON encodes the list.
 
 @recipes_bp.get("/recipes/<int:recipe_id>")  # <int:...> captures part of the URL and converts it to an integer.
@@ -32,32 +36,11 @@ def get_recipe(recipe_id):
 @require_auth  # Decorators apply bottom-up: this wraps the function, then @app.post registers the wrapper.
 def create_recipe():
     data = request.get_json(silent=True)  # Parse JSON, returning None instead of raising on malformed input.
-    if data is None:
-        return jsonify({"error": "Invalid JSON"}), 400
-    if not data.get("title") or not data.get("ingredients"):  # or means either missing/empty field triggers the check.
-        return jsonify({"error": "title and ingredients are required"}), 400
-
-    db = get_db()
-    try:
-        cur = db.execute(  # Execute one insert; parameter values stay separate from SQL syntax.
-            "INSERT INTO recipes (title, ingredients, instructions, is_public, owner_id)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (
-                data["title"],
-                data["ingredients"],
-                data.get("instructions", ""),
-                1 if data.get("is_public", True) else 0,  # Conditional expression: choose 1 when truthy, else 0.
-                g.user_id  # Use the authenticated user's ID
-            ),
-        )
-        db.commit()  # Save the new recipe.
-    except sqlite3.IntegrityError:
-        return jsonify({"error": "a recipe with that title already exists"}), 409
-    row = db.execute(
-        "SELECT * FROM recipes WHERE id = ?", (cur.lastrowid,)  # lastrowid is the inserted recipe's ID.
-    ).fetchone()
-
-    return jsonify(recipe_to_dict(row)), 201
+    row, error, status = create_recipe_service(data, g.user_id)
+    if error:
+        return jsonify({"error": error}), status
+    
+    return jsonify(recipe_to_dict(row)), status
 
 # Update recipe
 @recipes_bp.patch("/recipes/<int:recipe_id>")  # PATCH usually changes selected fields on an existing resource.
