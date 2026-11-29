@@ -1,11 +1,11 @@
-import sqlite3
+"""
+Handles request parsing and HTTP response creation
+"""
 import jwt
 
 from flask import Blueprint, request, jsonify, current_app, g
-from .helpers import hash_password, verify_password
 from functools import wraps
-from datetime import datetime, timedelta, timezone
-from .db import get_db
+from .services.auth_service import authenticate_user, create_user
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -56,42 +56,19 @@ def register_user():
         username = data.get("username")  # Read each submitted field; .get gives None if it is absent.
         email = data.get("email")
         password = data.get("password")
-
-        if (  # Parentheses allow this multi-line condition to be formatted clearly.
-            not isinstance (username, str) or not username.strip()
+        
+        if (
+            not isinstance(username, str) or not username.strip()
             or not isinstance(email, str) or not email.strip()
-            or not isinstance(password, str) or not password.strip()
+            or not isinstance (password, str) or not password.strip()
         ):
             return jsonify({"error": "Invalid input"}), 400
 
-        # Hash the password
-        password_hash = hash_password(password)  # Store a derived hash, not the submitted password.
-
-        # Insert it into the database using parameters
-        db = get_db()  # Get this request's SQLite connection.
-        cursor = db.cursor()  # A cursor executes SQL and exposes metadata such as lastrowid.
-
-        try:
-            cursor.execute(  # Execute SQL with values supplied separately from the SQL text.
-                """
-            INSERT INTO users (username, email, password_hash)
-                VALUES (?, ?, ?)
-                """,
-                (username, email, password_hash)  # Tuple values fill the three ? placeholders in order.
-            )
-            db.commit()  # Persist the successful insert transaction to the database file.
-
-        except sqlite3.IntegrityError as e:  # Catch database constraint violations; "as e" keeps the error object.
-            if "UNIQUE constraint failed: users.username" in str(e):
-                return jsonify({"error": "username already exists"}), 409
-            elif "UNIQUE constraint failed: users.email" in str(e):
-                return jsonify({"error": "email already exists"}), 409
-            else:
-                return jsonify({"error": "database error"}), 500
+        user_id = create_user(username, email, password)
 
         # Respond with 201 and safe fields only
         return jsonify({  # Return selected safe fields; the password hash is deliberately omitted.
-            "id": cursor.lastrowid,
+            "id": user_id,
             "username": username,
             "email": email
         }), 201  # Flask accepts (response, status_code) as a route result.
@@ -109,29 +86,8 @@ def user_login():
     username = data.get("username")
     password = data.get("password")
 
-    db = get_db()
-    cursor = db.cursor()  # Create an object for executing and reading SQL query results.
+    token, error = authenticate_user(username, password)
+    if error:
+        return jsonify({"error": error}), 401
 
-    try:
-        cursor.execute(  # Bind username into the query; the comma makes this a one-item tuple.
-            "SELECT id, username, email, password_hash, role FROM users WHERE username = ?", (username,)
-        )
-        user = cursor.fetchone()
-        if user is None:  # No matching account; use the same message as a bad password below.
-            return jsonify({"error": "Invalid username or password"}), 401
-
-        if not verify_password(user["password_hash"], password):
-            return jsonify({"error": "Invalid username or password"}), 401
-
-        # Successful login - issue JWT
-        payload = {  # JWT claims are ordinary dictionary entries encoded into the token.
-            "sub": str(user["id"]),
-            "role": user["role"],
-            "exp": datetime.now(timezone.utc) + timedelta(hours=1)  # UTC now plus one hour is the expiry time.
-        }
-        token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")  # Sign claims with the shared secret.
-
-        return jsonify({"token": token}), 200
-
-    except sqlite3.Error as e:  # Catch SQLite failures from this database operation.
-        return jsonify({"error": "database error"}), 500
+    return jsonify({"token": token}), 200
