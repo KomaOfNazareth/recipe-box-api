@@ -1,7 +1,7 @@
 """
 Handles recipe validation and coordination
 """
-from ..db import insert_recipe, find_recipe
+from ..database.db import insert_recipe, find_recipe
 
 import sqlite3
 

@@ -5,7 +5,7 @@ import jwt
 
 from flask import Blueprint, request, jsonify, current_app, g
 from functools import wraps
-from .services.auth_service import authenticate_user, create_user
+from ..services.auth_service import authenticate_user, create_user
 
 auth_bp = Blueprint('auth', __name__)
 

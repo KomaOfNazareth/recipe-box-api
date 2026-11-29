@@ -3,10 +3,10 @@ Handles request parsing, jsonify HTTP responses and status codes
 """
 import sqlite3
 from flask import Blueprint, jsonify, request, g
-from .helpers import recipe_to_dict
+from ..helpers import recipe_to_dict
 from .auth_routes import require_auth
-from .db import get_db, get_public_recipes
-from .services.recipe_service import create_recipe_service, get_recipe_service
+from ..database.db import get_db, get_public_recipes
+from ..services.recipe_service import create_recipe_service, get_recipe_service
 
 recipes_bp = Blueprint('recipes', __name__)
 

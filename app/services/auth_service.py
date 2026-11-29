@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import current_app
 
-from ..db import find_user_by_username, insert_user
+from ..database.db import find_user_by_username, insert_user
 from ..helpers import hash_password, verify_password
 
 def create_user(username, email, password):
