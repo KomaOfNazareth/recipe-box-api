@@ -2,6 +2,7 @@ from flask import Flask, g
 from .routes.auth_routes import auth_bp # Import the auth blueprint and authentication decorator.
 from .routes.recipe_routes import recipes_bp  # Import the recipes blueprint.
 from .database.db import init_db
+from .extensions import db
 from app.config import (
     DevelopmentConfig,
     TestingConfig,
@@ -20,6 +21,8 @@ def create_app(config_name="development"):
     if selected_config is None:
         return ValueError(f"Unknown config name: {config_name}")
     app.config.from_object(selected_config)
+    db.init_app(app)
+    from . import models
     jwt_secret = app.config.get("JWT_SECRET", "")
     if not jwt_secret:
         raise RuntimeError("JWT_SECRET is not set; refusing to start")

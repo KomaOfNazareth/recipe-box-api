@@ -12,17 +12,15 @@ recipes_bp = Blueprint('recipes', __name__)
 
 # GET endpoints
 @recipes_bp.get("/")  # Register hello as the handler for HTTP GET requests to the root URL.
-@require_auth  # Check the token first; the wrapper then passes control to hello().
 def hello():
     return jsonify({"message": "Recipe Box API", "recipes": "/recipes"})
 
-@recipes_bp.get("/recipes")  # Route decorator connects this URL and method to the function below.
+@recipes_bp.get("/recipes")  # Lists only public recipes
 def list_recipes():
     rows = get_public_recipes()
     return jsonify([recipe_to_dict(r) for r in rows])  # List comprehension converts each row, then JSON encodes the list.
 
 @recipes_bp.get("/recipes/<int:recipe_id>")  # <int:...> captures part of the URL and converts it to an integer.
-@require_auth  # Check the token first; the wrapper then passes the URL's recipe_id to this function.
 def get_recipe(recipe_id):
     row = get_recipe_service(recipe_id)
     if row is None:
