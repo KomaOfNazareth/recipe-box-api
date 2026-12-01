@@ -5,8 +5,8 @@ import sqlite3
 from flask import Blueprint, jsonify, request, g
 from ..helpers import recipe_to_dict
 from .auth_routes import require_auth
-from ..database.db import get_db, get_public_recipes
-from ..services.recipe_service import create_recipe_service, get_recipe_service
+from ..database.db import get_db
+from ..services.recipe_service import create_recipe_service, get_recipe_service, get_public_recipe_service
 
 recipes_bp = Blueprint('recipes', __name__)
 
@@ -17,7 +17,7 @@ def hello():
 
 @recipes_bp.get("/recipes")  # Lists only public recipes
 def list_recipes():
-    rows = get_public_recipes()
+    rows = get_public_recipe_service()
     return jsonify([recipe_to_dict(r) for r in rows])  # List comprehension converts each row, then JSON encodes the list.
 
 @recipes_bp.get("/recipes/<int:recipe_id>")  # <int:...> captures part of the URL and converts it to an integer.

@@ -1,7 +1,8 @@
 """
 Handles recipe validation and coordination
 """
-from ..database.db import insert_recipe, find_recipe
+from ..database.db import insert_recipe
+from ..models import Recipe
 
 import sqlite3
 
@@ -27,4 +28,12 @@ def create_recipe_service(data, user_id):
     return row, None, 201
 
 def get_recipe_service(recipe_id):
-    return find_recipe(recipe_id)
+    query = Recipe.query
+    query = query.filter(Recipe.id == recipe_id).first()
+    return query
+
+def get_public_recipe_service():
+    query = Recipe.query    # Start a query for Recipe rows
+    query = query.filter(Recipe.is_public == 1)    # Filter for public recipes
+    query = query.order_by(Recipe.id)    # Order by recipe id
+    return query.all()    # return the collection

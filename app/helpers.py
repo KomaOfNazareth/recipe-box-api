@@ -43,9 +43,9 @@ def verify_password(stored_hash: str, password: str) -> bool:  # -> bool documen
 # Helper function to convert a recipe row to a dictionary
 def recipe_to_dict(row):
     return {  # Build a plain Python dictionary that jsonify can turn into JSON.
-        "id": row["id"],
-        "title": row["title"],
-        "ingredients": row["ingredients"],
-        "instructions": row["instructions"],
-        "is_public": bool(row["is_public"]),  # Convert SQLite's 0/1 value into a Python boolean.
+        "id": row.id,
+        "title": row.title,
+        "ingredients": row.ingredients,
+        "instructions": row.instructions,
+        "is_public": bool(row.is_public),  # Convert SQLite's 0/1 value into a Python boolean.
     }
