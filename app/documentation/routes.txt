@@ -1,0 +1,3 @@
+Endpoint: GET /recipes
+Cache reason: repeated public filtering and ordering
+Cost accepted: the list may be briefly out of date, and the process uses memory

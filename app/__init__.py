@@ -1,7 +1,7 @@
 from flask import Flask, g
 from .routes.auth_routes import auth_bp # Import the auth blueprint and authentication decorator.
 from .routes.recipe_routes import recipes_bp  # Import the recipes blueprint.
-from .extensions import db, migrate
+from .extensions import db, migrate, cache
 from app.config import (
     DevelopmentConfig,
     TestingConfig,
@@ -22,6 +22,7 @@ def create_app(config_name="development"):
     app.config.from_object(selected_config)
     db.init_app(app)
     migrate.init_app(app, db) # Initialize Flask-Migrate with the app and database.
+    cache.init_app(app)
     from . import models
     jwt_secret = app.config.get("JWT_SECRET", "")
     if not jwt_secret:

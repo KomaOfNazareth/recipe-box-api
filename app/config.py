@@ -6,6 +6,8 @@ class Config:
     SQLALCHEMY_DATABASE_URI = f"sqlite:///{(Path(__file__).resolve().parents[1] / os.getenv('DATABASE')).resolve()}"
     DEBUG = os.getenv("DEBUG", "").lower() == "true"
     PBKDF2_ITERATIONS = int(os.getenv("PBKDF2_ITERATIONS", 200_000))  # Default to 200,000 if not set.
+    CACHE_TYPE = "SimpleCache"
+    CACHE_DEFAULT_TIMEOUT = 60
     
     if not JWT_SECRET or not DATABASE:
         raise ValueError("JWT_SECRET and DATABASE environment variables are missing.")

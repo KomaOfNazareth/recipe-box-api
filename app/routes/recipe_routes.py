@@ -6,7 +6,7 @@ from flask import Blueprint, jsonify, request, g
 from ..helpers import recipe_to_dict
 from .auth_routes import require_auth
 from ..services.recipe_service import create_recipe_service, get_recipe_service, get_public_recipe_service
-from ..extensions import db
+from ..extensions import db, cache
 from ..models import Recipe
 
 recipes_bp = Blueprint('recipes', __name__)
@@ -17,6 +17,7 @@ def hello():
     return jsonify({"message": "Recipe Box API", "recipes": "/recipes"})
 
 @recipes_bp.get("/recipes")  # Lists only public recipes
+@cache.cached(timeout=30)
 def list_recipes():
     rows = get_public_recipe_service()
     return jsonify([recipe_to_dict(r) for r in rows])  # List comprehension converts each row, then JSON encodes the list.
