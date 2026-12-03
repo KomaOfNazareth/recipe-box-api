@@ -1,8 +1,7 @@
 from flask import Flask, g
 from .routes.auth_routes import auth_bp # Import the auth blueprint and authentication decorator.
 from .routes.recipe_routes import recipes_bp  # Import the recipes blueprint.
-from .database.db import init_db
-from .extensions import db
+from .extensions import db, migrate
 from app.config import (
     DevelopmentConfig,
     TestingConfig,
@@ -22,11 +21,11 @@ def create_app(config_name="development"):
         return ValueError(f"Unknown config name: {config_name}")
     app.config.from_object(selected_config)
     db.init_app(app)
+    migrate.init_app(app, db) # Initialize Flask-Migrate with the app and database.
     from . import models
     jwt_secret = app.config.get("JWT_SECRET", "")
     if not jwt_secret:
         raise RuntimeError("JWT_SECRET is not set; refusing to start")
-    init_db(app)
     app.register_blueprint(auth_bp)  # Register the auth blueprint to include its routes in the app.
     app.register_blueprint(recipes_bp)  # Register the recipes blueprint to include its routes in the app.
 

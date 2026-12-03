@@ -5,8 +5,9 @@ import sqlite3
 from flask import Blueprint, jsonify, request, g
 from ..helpers import recipe_to_dict
 from .auth_routes import require_auth
-from ..database.db import get_db
 from ..services.recipe_service import create_recipe_service, get_recipe_service, get_public_recipe_service
+from ..extensions import db
+from ..models import Recipe
 
 recipes_bp = Blueprint('recipes', __name__)
 
@@ -42,65 +43,53 @@ def create_recipe():
 @recipes_bp.patch("/recipes/<int:recipe_id>")  # PATCH usually changes selected fields on an existing resource.
 @require_auth  # Check the token first; the wrapper then passes the URL's recipe_id to this function.
 def update_recipe(recipe_id):
-    db = get_db()
-    row = db.execute(
-        "SELECT owner_id FROM recipes WHERE id = ?", (recipe_id,)
-    ).fetchone()
-
-    if row is None:
+    recipe = Recipe.query.filter(Recipe.id == recipe_id).first()
+    
+    if recipe is None:
         return jsonify({"error": "recipe not found"}), 404
 
-    if row["owner_id"] != int(g.user_id) and g.role != "admin":  # Reject only when not the owner AND not an admin.
+    if recipe.recipe_owner.id != int(g.user_id) and g.role != "admin":  # Reject only when not the owner AND not an admin.
         return jsonify({"error": "You cannot update a recipe you do not own"}), 403
 
     data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "a JSON body is required"}), 400
-
-    fields, values = [], []  # Build SQL fragments and their bound values together, in matching order.
-
-    for column in ("title", "ingredients", "instructions"):  # Loop through the allowed editable column names.
-        if column in data:  # Membership checks whether the JSON object supplied this key.
-            fields.append(f"{column} = ?")  # f-string inserts the known column name into the SQL fragment.
-            values.append(data[column])  # Add its actual value for safe placeholder binding.
-
-    if "is_public" in data:
-        fields.append("is_public = ?")
-        values.append(1 if data["is_public"] else 0)  # Convert JSON true/false to SQLite's 1/0 convention.
-
-    if not fields:  # An empty list is falsey, so this means no editable field was provided.
+    
+    editable_fields = ("title", "ingredients", "instructions", "is_public")
+    
+    if not any(field in data for field in editable_fields):
         return jsonify({"error": "nothing to update"}), 400
+    
+    for field in editable_fields:
+        if field in data:
+            setattr(recipe, field, data[field])
+    
+    if "is_public" in data:
+        recipe.is_public = 1 if data["is_public"] else 0
 
-    values.append(recipe_id)  # Final ? placeholder identifies which recipe to update.
-
-    db = get_db()
     try:
-        cur = db.execute(
-            f"UPDATE recipes SET {', '.join(fields)} WHERE id = ?", values  # Join assignments with commas; bind values as a sequence.
-        )
-        db.commit()
+        db.session.commit()
     except sqlite3.IntegrityError:
         return jsonify({"error": "a recipe with that title already exists"}), 409
-    if cur.rowcount == 0:  # SQLite reports zero changed rows when the ID matched no recipe.
-        return jsonify({"error": "recipe not found"}), 404
-    row = db.execute(
-        "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
-    ).fetchone()
-    return jsonify(recipe_to_dict(row))
+
+    return jsonify(recipe_to_dict(recipe))
 
 # Delete recipe
 @recipes_bp.delete("/recipes/<int:recipe_id>")  # Register the delete handler for one integer recipe ID.
 @require_auth  # Authentication wrapper runs before the handler.
 def delete_recipe(recipe_id):
-    db = get_db()
-    row = db.execute("SELECT owner_id FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
+    recipe = Recipe.query.filter(Recipe.id == recipe_id).first()
 
-    if row is None:
+    if recipe is None:
         return jsonify({"error": "recipe not found"}), 404
 
-    if row["owner_id"] != int(g.user_id) and g.role != "admin":  # Allow the owner or an admin to continue.
+    if recipe.recipe_owner.id != int(g.user_id) and g.role != "admin":  # Allow the owner or an admin to continue.
         return jsonify({"error": "You cannot delete a recipe you do not own"}), 403
 
-    db = get_db()
-    cur = db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))  # Bind the ID as a one-item tuple.
-    db.commit()
+    db.session.delete(recipe)
+    try:
+        db.session.commit()
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "Database error"}), 500
+    
+    return "", 204

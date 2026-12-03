@@ -1,27 +1,34 @@
 import jwt
 from datetime import datetime, timedelta, timezone
-
 from flask import current_app
 
-from ..database.db import find_user_by_username, insert_user
 from ..helpers import hash_password, verify_password
+from ..extensions import db
+from ..models import User
 
 def create_user(username, email, password):
     password_hash = hash_password(password)
-    return insert_user(username, email, password_hash)
+    user = User(
+        username=username,
+        email=email,
+        password_hash=password_hash
+    )
+    db.session.add(user)
+    db.session.commit()
+    return user.id
 
 def authenticate_user(username, password):
-    user = find_user_by_username(username)
+    user = User.query.filter(User.username == username).first()
     if user is None:
         return None, "Invalid username or password"
     
-    password_valid = verify_password(user["password_hash"], password)
+    password_valid = verify_password(user.password_hash, password)
     if not password_valid:
         return None, "Invalid username or password"
     
     payload = {  # JWT claims are ordinary dictionary entries encoded into the token.
-        "sub": str(user["id"]),
-        "role": user["role"],
+        "sub": str(user.id),
+        "role": user.role,
         "exp": datetime.now(timezone.utc) + timedelta(hours=1)  # UTC now plus one hour is the expiry time.
     }
     token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")  # Sign claims with the shared secret.

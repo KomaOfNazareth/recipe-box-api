@@ -1,10 +1,22 @@
 """
 Handles recipe validation and coordination
 """
-from ..database.db import insert_recipe
 from ..models import Recipe
+from ..extensions import db
 
 import sqlite3
+
+def insert_recipe_service(title, ingredients, instructions, is_public, owner_id):
+    recipe = Recipe(
+        title=title,
+        ingredients=ingredients,
+        instructions=instructions,
+        is_public=1 if is_public else 0,
+        owner_id=owner_id
+    )
+    db.session.add(recipe)
+    db.session.commit()
+    return recipe
 
 def create_recipe_service(data, user_id):
     if data is None:
@@ -14,7 +26,7 @@ def create_recipe_service(data, user_id):
         return None, "title and ingredients are required", 400
     
     try:
-        row = insert_recipe(
+        row = insert_recipe_service(
             data["title"],
             data["ingredients"],
             data.get("instructions", ""),
