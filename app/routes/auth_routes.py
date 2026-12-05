@@ -6,6 +6,7 @@ import jwt
 from flask import Blueprint, request, jsonify, current_app, g
 from functools import wraps
 from ..services.auth_service import authenticate_user, create_user
+from ..extensions import limiter
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -47,6 +48,7 @@ def require_auth(func):  # A decorator receives a route function and returns a r
     return wrapper  # The decorator replaces the route function with this checked wrapper.
 
 @auth_bp.post("/register")
+@limiter.limit("5 per minute")
 def register_user():
         data = request.get_json()  # Parse the incoming JSON request body into Python data.
 
@@ -74,6 +76,7 @@ def register_user():
         }), 201  # Flask accepts (response, status_code) as a route result.
 
 @auth_bp.post("/login")
+@limiter.limit("5 per minute")
 def user_login():
     data = request.get_json(silent=True)  # silent=True returns None for malformed JSON instead of raising.
 

@@ -8,7 +8,9 @@ class Config:
     PBKDF2_ITERATIONS = int(os.getenv("PBKDF2_ITERATIONS", 200_000))  # Default to 200,000 if not set.
     CACHE_TYPE = "SimpleCache"
     CACHE_DEFAULT_TIMEOUT = 60
-    
+    RATE_LIMIT_STORAGE_URI = "memory://"
+    RATELIMIT_HEADERS_ENABLED = True  # Include rate limit headers in responses for client awareness.
+
     if not JWT_SECRET or not DATABASE:
         raise ValueError("JWT_SECRET and DATABASE environment variables are missing.")
 
