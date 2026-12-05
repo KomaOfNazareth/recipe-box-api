@@ -1,0 +1,19 @@
+1) Models and ownership
+User and Recipe map to users and recipes. Recipe.owner_id is a non-null foreign key to users.id; User.recipes and Recipe.recipe_owner are paired relationships. PATCH and DELETE allow the recipe owner or an admin, checking recipe.recipe_owner.id against the authenticated user ID. This replaces BE104's row owner_id check.
+
+2) Migrations
+The baseline is 32eef3ad35f6_create_initial_schema.py. The follow-up, 8a221156f350_add_recipe_category.py, adds nullable recipes.category (VARCHAR) with batch_alter_table; downgrade drops it. Sequence: flask db init; flask db migrate -m "create initial schema"; flask db stamp 32eef3ad35f6; then, after adding category, flask db migrate -m "add recipe category"; flask db upgrade. The empty test_recipes.db has zero users/recipes and is at revision 8a221156f350 with the category column and owner foreign key. The configured recipes.db is also stamped at that revision, but its schema lacks the owner foreign key, so the two schemas are not identical. No command transcript is checked in.
+
+3) Cache
+GET /recipes uses SimpleCache for 30 seconds. Successful recipe POST, PATCH, and DELETE handlers invalidate the public list key. This accepts up to 30 seconds of staleness when no write invalidates the cache. Cold/warm timings are not recorded in the project, so I cannot report measured values.
+
+Invalidation curl sequence (with the API running and a valid token):
+BASE=http://127.0.0.1:5000
+TOKEN='paste-valid-JWT-here'
+TITLE="cache-invalidation-$(date +%s)"
+curl -sS "$BASE/recipes" >/dev/null
+curl -i -X POST "$BASE/recipes" -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" -d "{\"title\":\"$TITLE\",\"ingredients\":\"test\",\"is_public\":true}"
+curl -sS "$BASE/recipes" | grep -F "$TITLE"
+
+4) Rate limits
+POST /register and POST /login each have a five-per-minute limit keyed by remote address, using in-memory storage. No captured 429 response is present in the project. Recipe reads are unthrottled; the public list is cached. GET /recipes/<id> is also unthrottled and currently has no visibility or ownership check.
