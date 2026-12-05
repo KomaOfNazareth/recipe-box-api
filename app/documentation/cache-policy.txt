@@ -1,0 +1,19 @@
+Cache policy
+
+Never cache responses from these endpoints:
+
+- GET /recipes/<recipe_id> — the handler can return private recipe fields and
+  does not check visibility or ownership, so a cached response could expose
+  sensitive data.
+- POST /register — creates an account, a one-time state-changing effect.
+- POST /login — returns a user-specific bearer token, which is security-
+  sensitive.
+- POST /recipes — creates an authenticated user's recipe; the write and its
+  response are user-specific.
+- PATCH /recipes/<recipe_id> — changes stored recipe data, so a cached result
+  could be stale immediately after the update.
+- DELETE /recipes/<recipe_id> — deletes stored data; caching could make a
+  deleted recipe or stale success response appear current.
+
+GET /recipes returns only public recipes and is the cacheable listing endpoint.
+GET / returns fixed API metadata, so it does not need a never-cache exclusion.

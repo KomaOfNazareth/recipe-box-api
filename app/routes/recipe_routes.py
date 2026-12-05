@@ -17,7 +17,7 @@ def hello():
     return jsonify({"message": "Recipe Box API", "recipes": "/recipes"})
 
 @recipes_bp.get("/recipes")  # Lists only public recipes
-@cache.cached(timeout=30)
+@cache.cached(timeout=30, key_prefix="public_recipes")
 def list_recipes():
     rows = get_public_recipe_service()
     return jsonify([recipe_to_dict(r) for r in rows])  # List comprehension converts each row, then JSON encodes the list.
@@ -37,6 +37,8 @@ def create_recipe():
     row, error, status = create_recipe_service(data, g.user_id)
     if error:
         return jsonify({"error": error}), status
+    
+    cache.delete(f"public_recipes")
     
     return jsonify(recipe_to_dict(row)), status
 
@@ -72,6 +74,7 @@ def update_recipe(recipe_id):
         db.session.commit()
     except sqlite3.IntegrityError:
         return jsonify({"error": "a recipe with that title already exists"}), 409
+    cache.delete(f"public_recipes")
 
     return jsonify(recipe_to_dict(recipe))
 
@@ -92,5 +95,7 @@ def delete_recipe(recipe_id):
         db.session.commit()
     except sqlite3.IntegrityError:
         return jsonify({"error": "Database error"}), 500
+    
+    cache.delete(f"public_recipes")
     
     return "", 204
