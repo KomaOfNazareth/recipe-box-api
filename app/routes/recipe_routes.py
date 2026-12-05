@@ -1,13 +1,13 @@
 """
 Handles request parsing, jsonify HTTP responses and status codes
 """
-import sqlite3
 from flask import Blueprint, jsonify, request, g
-from ..helpers import recipe_to_dict
+from ..helpers import recipe_to_dict, review_to_dict
 from .auth_routes import require_auth
-from ..services.recipe_service import create_recipe_service, get_recipe_service, get_public_recipe_service
+from ..services.recipe_service import create_recipe_service, create_review_service, get_recipe_service, get_public_recipe_service
 from ..extensions import db, cache
 from ..models import Recipe
+from sqlalchemy.exc import IntegrityError
 
 recipes_bp = Blueprint('recipes', __name__)
 
@@ -42,6 +42,16 @@ def create_recipe():
     
     return jsonify(recipe_to_dict(row)), status
 
+@recipes_bp.post("/recipes/<int:recipe_id>/reviews")
+@require_auth
+def create_review(recipe_id):
+    data = request.get_json(silent=True)
+    row, error, status = create_review_service(data, recipe_id, g.user_id)
+    if error:
+        return jsonify({"error": error}), status
+
+    return jsonify(review_to_dict(row)), status
+
 # Update recipe
 @recipes_bp.patch("/recipes/<int:recipe_id>")  # PATCH usually changes selected fields on an existing resource.
 @require_auth  # Check the token first; the wrapper then passes the URL's recipe_id to this function.
@@ -72,7 +82,7 @@ def update_recipe(recipe_id):
 
     try:
         db.session.commit()
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "a recipe with that title already exists"}), 409
     cache.delete(f"public_recipes")
 
@@ -93,7 +103,7 @@ def delete_recipe(recipe_id):
     db.session.delete(recipe)
     try:
         db.session.commit()
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "Database error"}), 500
     
     cache.delete(f"public_recipes")
