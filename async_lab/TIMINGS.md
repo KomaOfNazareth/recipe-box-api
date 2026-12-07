@@ -27,3 +27,14 @@ This matters because we want to know if there's a material improvement in proces
 ### Why calls stay near 1 sec
 
 Worker threads can wait on different requests at the same time, so the total duration is close to the longest individual request rather than the combined sum of all request waits
+
+## CPU-bound pure-Python results
+
+I measured the same total workload of 5,000,000 increments.
+
+- Sequential time: 0.061 seconds
+- Threaded time with 4 workers: 0.103 seconds
+
+The threaded version was slower because under CPython, the GIL prevents multiple threads from executing pure-Python bytecode at the same instant, and thread scheduling adds overhead
+
+This result applies to this particular test. It does not mean threads never help: for I/O bound tasks, threads can overlap waiting time.
