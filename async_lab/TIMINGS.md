@@ -1,7 +1,7 @@
 # Sequential baseline
 
 | Calls | Total elapsed time |
-|---:|---:|
+| ---: | ---: |
 | 1 | 1.004 seconds |
 | 3 | 3.031 seconds |
 | 5 | 5.046 seconds |
