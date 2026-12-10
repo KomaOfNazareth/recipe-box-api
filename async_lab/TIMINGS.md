@@ -38,3 +38,8 @@ I measured the same total workload of 5,000,000 increments.
 The threaded version was slower because under CPython, the GIL prevents multiple threads from executing pure-Python bytecode at the same instant, and thread scheduling adds overhead
 
 This result applies to this particular test. It does not mean threads never help: for I/O bound tasks, threads can overlap waiting time.
+
+## Sequential vs Concurrent Async results
+
+Sequential async: 5 requests in 5.073 seconds
+Concurrent async: 5 requests in 1.034 seconds
