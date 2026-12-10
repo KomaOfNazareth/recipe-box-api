@@ -10,6 +10,10 @@ class Config:
     CACHE_DEFAULT_TIMEOUT = 60
     RATE_LIMIT_STORAGE_URI = "memory://"
     RATELIMIT_HEADERS_ENABLED = True  # Include rate limit headers in responses for client awareness.
+    SLOW_SERVICE_URL = os.getenv(
+        "SLOW_SERVICE_URL",
+        "http://127.0.0.1:5001",
+)
 
     if not JWT_SECRET or not DATABASE:
         raise ValueError("JWT_SECRET and DATABASE environment variables are missing.")

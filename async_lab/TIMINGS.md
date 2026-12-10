@@ -43,3 +43,7 @@ This result applies to this particular test. It does not mean threads never help
 
 Sequential async: 5 requests in 5.073 seconds
 Concurrent async: 5 requests in 1.034 seconds
+
+## Timeout test results
+
+I chose a 2-second timeout because a 1-second timeout was too short to allow a call to finish; this trades away reliability when a response arrives later.
