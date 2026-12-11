@@ -1,15 +1,29 @@
 """
 Handles request parsing, jsonify HTTP responses and status codes
 """
-from flask import Blueprint, jsonify, request, g
+from flask import Blueprint, jsonify, request, g, current_app
 from ..helpers import recipe_to_dict, review_to_dict
 from .auth_routes import require_auth
 from ..services.recipe_service import create_recipe_service, create_review_service, get_recipe_service, get_public_recipe_service
 from ..extensions import db, cache
 from ..models import Recipe
 from sqlalchemy.exc import IntegrityError
+import asyncio
+import httpx
 
 recipes_bp = Blueprint('recipes', __name__)
+
+@recipes_bp.get("/recipes/async-check")
+async def async_check():
+    base_url = current_app.config["SLOW_SERVICE_URL"]
+    urls = [
+        f"{base_url}/health",
+        f"{base_url}/nutrition/eggs",
+        f"{base_url}/nutrition/eggs"
+    ]    
+    async with httpx.AsyncClient() as client:
+        responses = await asyncio.gather(*(client.get(url) for url in urls))
+        return [response.json() for response in responses]
 
 # GET endpoints
 @recipes_bp.get("/")  # Register hello as the handler for HTTP GET requests to the root URL.
