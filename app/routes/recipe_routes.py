@@ -13,17 +13,33 @@ import httpx
 
 recipes_bp = Blueprint('recipes', __name__)
 
+async def fetch_url(client, url):
+    try:
+        response = await asyncio.wait_for(
+            client.get(url),
+            timeout=3.0,
+        )
+        response.raise_for_status() # Raise an exception for HTTP errors (4xx, 5xx).
+        
+    except asyncio.TimeoutError:
+        return {"status": "timeout", "url": url}
+    
+    except httpx.RequestError:
+        return {"status": "fallback", "url": url}
+    
+    return {"status": "success", "data": response.json()}
+
 @recipes_bp.get("/recipes/async-check")
 async def async_check():
     base_url = current_app.config["SLOW_SERVICE_URL"]
     urls = [
-        f"{base_url}/health",
         f"{base_url}/nutrition/eggs",
-        f"{base_url}/nutrition/eggs"
+        f"{base_url}/nutrition/rice",
+        f"{base_url}/nutrition/apples",
     ]    
     async with httpx.AsyncClient() as client:
-        responses = await asyncio.gather(*(client.get(url) for url in urls))
-        return [response.json() for response in responses]
+        responses = await asyncio.gather(*(fetch_url(client, url) for url in urls))
+        return responses
 
 # GET endpoints
 @recipes_bp.get("/")  # Register hello as the handler for HTTP GET requests to the root URL.

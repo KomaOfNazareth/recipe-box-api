@@ -1,4 +1,4 @@
-# Sequential Baseline vs Threaded update
+# Sequential Baseline vs Async update
 
 ## Sequential baseline
 
@@ -47,3 +47,47 @@ Concurrent async: 5 requests in 1.034 seconds
 ## Timeout test results
 
 I chose a 2-second timeout because a 1-second timeout was too short to allow a call to finish; this trades away reliability when a response arrives later.
+
+## Endpoint fan-out
+
+### Concurrent endpoint measurement
+
+- **Endpoint:** `GET /recipes/async-check`
+- **Command:**
+
+  ```bash
+  time curl -sS -o /tmp/async-check.json \
+    http://127.0.0.1:5000/recipes/async-check
+  ```
+
+- **Slow service:** Running
+- **Outbound calls:** 3 independent nutrition requests
+- **Measured duration:** 1.025 seconds
+
+### Comparison
+
+The three outbound calls each reported approximately one second of service work, while the endpoint completed in 1.025 seconds. This shows that the calls were handled concurrently rather than sequentially.
+
+This is an endpoint measurement, so its request path and timer boundaries differ from the standalone script measurements. The standalone sequential baseline for five calls was 5.048 seconds, while the standalone concurrent async measurement for five calls was 1.028 seconds.
+
+## Dependency availability verification
+
+### Slow service running
+
+The endpoint returned HTTP 200 with successful results for all three independent nutrition requests:
+
+- Eggs: `status: success`
+- Rice: `status: success`
+- Apples: `status: success`
+
+Each result included the nutrition data returned by the slow service.
+
+### Slow service stopped
+
+The endpoint returned HTTP 200 with three clearly marked fallback results:
+
+- Eggs request: `status: fallback`
+- Rice request: `status: fallback`
+- Apples request: `status: fallback`
+
+The endpoint remained responsive when the dependency was unavailable.
