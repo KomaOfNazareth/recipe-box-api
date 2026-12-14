@@ -1,14 +1,8 @@
-"""
-Handles request parsing and HTTP response creation
-"""
 import jwt
 
-from flask import Blueprint, request, jsonify, current_app, g
+from flask import request, jsonify, current_app, g
 from functools import wraps
-from ..services.auth_service import authenticate_user, create_user
-from ..extensions import limiter
 
-auth_bp = Blueprint('auth', __name__)
 
 def require_auth(func):  # A decorator receives a route function and returns a replacement function.
     @wraps(func)  # Keep the route's name/docstring so Flask and debugging tools see the original.
@@ -46,51 +40,3 @@ def require_auth(func):  # A decorator receives a route function and returns a r
         return func(*args, **kwargs)  # Call the wrapped route with its original arguments.
 
     return wrapper  # The decorator replaces the route function with this checked wrapper.
-
-@auth_bp.post("/register")
-@limiter.limit("5 per minute")
-def register_user():
-        data = request.get_json()  # Parse the incoming JSON request body into Python data.
-
-        if not data:
-            return jsonify({"error": "Invalid input"}), 400
-
-        username = data.get("username")  # Read each submitted field; .get gives None if it is absent.
-        email = data.get("email")
-        password = data.get("password")
-        
-        if (
-            not isinstance(username, str) or not username.strip()
-            or not isinstance(email, str) or not email.strip()
-            or not isinstance (password, str) or not password.strip()
-        ):
-            return jsonify({"error": "Invalid input"}), 400
-
-        user_id = create_user(username, email, password)
-
-        # Respond with 201 and safe fields only
-        return jsonify({  # Return selected safe fields; the password hash is deliberately omitted.
-            "id": user_id,
-            "username": username,
-            "email": email
-        }), 201  # Flask accepts (response, status_code) as a route result.
-
-@auth_bp.post("/login")
-@limiter.limit("5 per minute")
-def user_login():
-    data = request.get_json(silent=True)  # silent=True returns None for malformed JSON instead of raising.
-
-    if data is None:
-        return jsonify({"error": "Invalid JSON"}), 400
-
-    if not data.get("username") or not data.get("password"):
-        return jsonify({"error": "Missing username or password"}), 400
-
-    username = data.get("username")
-    password = data.get("password")
-
-    token, error = authenticate_user(username, password)
-    if error:
-        return jsonify({"error": error}), 401
-
-    return jsonify({"token": token}), 200
