@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 class Config:
     JWT_SECRET = os.getenv("JWT_SECRET")  # Read the secret from the process environment; None if unset.
+    INTERNAL_SERVICE_TOKEN = os.getenv("INTERNAL_SERVICE_TOKEN")
     DATABASE = os.getenv("DATABASE")
     SQLALCHEMY_DATABASE_URI = f"sqlite:///{(Path(__file__).resolve().parents[1] / os.getenv('DATABASE')).resolve()}"
     DEBUG = os.getenv("DEBUG", "").lower() == "true"

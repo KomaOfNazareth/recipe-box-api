@@ -1,0 +1,25 @@
+Authentication rejection contract
+
+Case: Missing user JWT
+Scenario: A request to a user-authenticated endpoint has no user JWT.
+Request: Omit the Authorization header.
+Expected status: 401 Unauthorized.
+Response shape: JSON object with a generic error field, for example {"error":"unauthorized"}.
+
+Case: Invalid user JWT
+Scenario: A request to a user-authenticated endpoint presents an invalid or expired user JWT.
+Request: Send Authorization: Bearer <invalid-token>.
+Expected status: 401 Unauthorized.
+Response shape: JSON object with a generic error field, for example {"error":"unauthorized"}; do not echo the token or its contents.
+
+Case: Missing internal service token
+Scenario: A request to an internal service endpoint has no service token.
+Request: Omit the internal service-token credential.
+Expected status: 401 Unauthorized.
+Response shape: JSON object with a generic error field, for example {"error":"unauthorized"}.
+
+Case: Invalid internal service token
+Scenario: A request to an internal service endpoint presents an invalid service token.
+Request: Send an intentionally incorrect internal service token.
+Expected status: 401 Unauthorized.
+Response shape: JSON object with a generic error field, for example {"error":"unauthorized"}; do not echo the token or its contents.
