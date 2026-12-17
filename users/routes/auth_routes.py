@@ -4,6 +4,12 @@ from ..services.auth_service import authenticate_user, create_user
 
 auth_bp = Blueprint("auth", __name__)
 
+@auth_bp.get("/status")
+def service_status():
+    return jsonify({
+        "service": "users",
+        "status": "ok"
+        }), 200
 
 @auth_bp.post("/register")
 @limiter.limit("5 per minute")
