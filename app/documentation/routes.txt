@@ -1,3 +1,72 @@
-Endpoint: GET /recipes
-Cache reason: repeated public filtering and ordering
-Cost accepted: the list may be briefly out of date, and the process uses memory
+Recipe Box API routes
+=====================
+
+The API runs as a gateway, a users service (default port 5001), and a recipes
+service (default port 5002). Public means no user bearer token is needed for
+that route. Private routes require a valid user bearer token and, for direct
+calls to the recipes service, the internal service token as well.
+
+Gateway (default port 5000)
+--------------------------
+POST  /login
+  Public. Forwards the login JSON body to the users service.
+
+GET   /recipes
+  Public gateway route. Aggregates the users service status and the recipes
+  service response. The recipes service call requires a valid user bearer
+  token; without one, the aggregate can be partial and recipes will return
+  unauthorized.
+
+Users service
+-------------
+GET   /status
+  Public. Returns the users service health status.
+
+POST  /register
+  Public. Creates a user. Limited to 5 requests per minute.
+
+POST  /login
+  Public. Checks credentials and returns a bearer token. Limited to 5 requests
+  per minute.
+
+Recipes service
+---------------
+GET   /
+  Public. Returns the service greeting and the recipes path.
+
+GET   /recipes
+  Private. Requires a valid user bearer token and X-Internal-Service-Token.
+  Returns only recipes marked public. Results are cached for up to 30 seconds.
+
+GET   /recipes/<recipe_id>
+  Private. Requires a valid user bearer token and X-Internal-Service-Token.
+  Returns the recipe by ID, including a private recipe if it exists.
+
+POST  /recipes
+  Private. Requires authentication and the internal service token. Creates a
+  recipe owned by the authenticated user.
+
+POST  /recipes/<recipe_id>/reviews
+  Private. Requires authentication and the internal service token. Adds a
+  review as the authenticated user.
+
+PATCH /recipes/<recipe_id>
+  Private. Requires authentication and the internal service token. Only the
+  recipe owner or an admin may update it.
+
+DELETE /recipes/<recipe_id>
+  Private. Requires authentication and the internal service token. Only the
+  recipe owner or an admin may delete it.
+
+Authentication headers for private recipe-service routes:
+  Authorization: Bearer <user-token>
+  X-Internal-Service-Token: <internal-service-token>
+
+Legacy monolith routes
+----------------------
+The older app blueprint remains in app/routes/recipe_routes.py. If served
+directly, it exposes GET / and GET /recipes/<recipe_id> publicly; GET /recipes
+returns public recipes and is also public. POST /recipes,
+POST /recipes/<recipe_id>/reviews, PATCH /recipes/<recipe_id>, and
+DELETE /recipes/<recipe_id> require a user bearer token. These legacy routes
+do not use the recipes service's internal service token.
